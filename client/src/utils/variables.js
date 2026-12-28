@@ -1,0 +1,1 @@
+export const cryptoNum = 100000000;

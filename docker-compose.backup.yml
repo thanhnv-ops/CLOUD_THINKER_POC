@@ -1,0 +1,108 @@
+name: crm
+services:
+  # mongodb:
+  #   image: mongo:8
+  #   volumes:
+  #     - ./db/:/data/db
+  #   restart: always
+  #   environment:
+  #     MONGO_INITDB_DATABASE: crm_main
+  #   healthcheck:
+  #     test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+  #     interval: 10s
+  #     timeout: 10s
+  #     retries: 5
+  #     start_period: 40s
+  #   expose:
+  #     - "27017"
+  #   command: "--bind_ip_all --quiet --logpath /dev/null --replSet rs0"
+  #   networks:
+  #     - crm_network
+  # mongo-init:
+  #   image: mongo:8
+  #   restart: "no"
+  #   depends_on:
+  #     mongodb:
+  #       condition: service_healthy
+  #   command: >
+  #     mongosh --host mongodb:27017 --eval
+  #     '
+  #     rs.initiate( {
+  #        _id : "rs0",
+  #        members: [
+  #           { _id: 0, host: "mongodb:27017" }
+  #        ]
+  #     })
+  #     '
+  traefik:
+    image: traefik:v3.2
+    user: "0" 
+    container_name: traefik
+    command: --api.insecure=true --providers.docker
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./traefik.yml:/etc/traefik/traefik.yml
+    networks:
+      - crm_network
+  redis:
+    image: redis:alpine
+    container_name: redis
+    expose:
+      - "6379"
+    restart: always
+    networks:
+      - crm_network
+  server:
+    image: trantu1243/crm-server:latest
+    container_name: server
+    environment:
+      - PORT=80
+      - MONGODB_URL=mongodb://crm_main:TcftAk3n0kiNojapQY6J@109.123.234.198:27017/crm_main?authSource=crm_main&replicaSet=rs0
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - ACCESS_TOKEN_SECRET=fdjhsafhjsfhjdklahsfjsafhljkasf
+      - VIETQR_CLIENT_ID=76165563-1c4e-4f3a-a40b-597b996aad1f
+      - VIETQR_API_KEY=9013a423-dfa8-4875-a5ee-396c2bc47241
+      - NODE_ENV=production
+      - SECRET_TOKEN=NZqvaJHh7N7Xr3bXLMU7m8RZq1J9a1yP1f5v2n84MEUdEj7MAQtXv7pZ2nQLdBfciYv5hMBhAkFKE1cREjUL00tgRFNnGhV5Sajd
+      - SECRET_TOKEN2=MLZBtLf0wAZqbDd3PznZ6M9soyhWHyW1faH6SAPgtGwxkTlVFLpqyMApt?UYTahgZjQ=91PrI2h-qZvKIPfdz2RbJNwEDL2YOtRgudtJhK2!tAg-q8CW/zZu9IhQUlAIawfqD1crZS5Wh5chbaqkQdLcLcPa/u34WE8r/cPEX7R/A5XWX=-dFqald46EjJ?EEuB6E95tRwhmlnQYaxETCrmxmaFids7m/ACIrZFxC!nUNy-!=Tw!9!j--YPGHiig
+      - TELEGRAM_BOT_TOKE=7699564007:AAFLzj0GXVv85gdK4Ip98Ik0C9cSEERM6tA
+      - CHAT_ID=1002501797132
+      - CORS_ORIGINS=https://thantai.tathanhan.vn,http://localhost:3001,https://backup.tathanhan.vn,http://thantai.tathanhan.vn,https://www.messenger.com,https://www.facebook.com
+      - ANTISCAMM_TOKEN=0889767585455bb708abe70e7af2e6d71eb396c46467eb2e907b312adb8d6449
+    ports:
+      - "80"
+    restart: always
+    volumes:
+       - ./server:/usr/src/server
+       - /usr/src/server/node_modules
+       - ./server/imgs/uploads:/usr/src/server/imgs/uploads
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.server.rule=Host(`apibackup.tathanhan.vn`) || Host(`mayman.tathanhan.vn`)"
+      - "traefik.http.services.server.loadbalancer.server.port=80"
+    networks:
+      - crm_network
+  client:
+    image: trantu1243/crm-client:latest
+    container_name: client
+    environment:
+      - REACT_APP_API_URL=https://apibackup.tathanhan.vn
+    ports:
+      - "80"
+    restart: always
+    volumes:
+       - ./client:/usr/src/client
+       - /usr/src/client/node_modules
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.client.rule=Host(`backup.tathanhan.vn`)"
+      - "traefik.http.services.client.loadbalancer.server.port=80"
+    networks:
+      - crm_network
+networks:
+  crm_network:
+    driver: bridge
